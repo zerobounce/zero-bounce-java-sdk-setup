@@ -378,6 +378,7 @@ public final class LiveApi {
                     .setActivityData(true)
                     .setVerifyPlus(true)
                     .setDomainInfo(true)
+                    .setAwaitDomainInfo(true)
                     .setGreylistProcessing(true)
                     .setCallbackUrl(CALLBACK);
             zb.validate(SANDBOX, null, options, response -> ok.run(), err);

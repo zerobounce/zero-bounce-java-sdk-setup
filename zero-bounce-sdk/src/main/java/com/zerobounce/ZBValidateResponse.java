@@ -123,6 +123,11 @@ public class ZBValidateResponse {
     @Nullable
     private String domainRegistrantCompanyName = null;
 
+    /** Returned with domain_info: the integrations and services detected on the domain. */
+    @SerializedName("domain_detected_services")
+    @Nullable
+    private DomainDetectedServices domainDetectedServices = null;
+
     /**
      * The API's "Message" key, returned instead of a result while a greylist
      * retry is still running.
@@ -148,6 +153,14 @@ public class ZBValidateResponse {
 
     public void setDomainRegistrantCompanyName(@Nullable String domainRegistrantCompanyName) {
         this.domainRegistrantCompanyName = domainRegistrantCompanyName;
+    }
+
+    public @Nullable DomainDetectedServices getDomainDetectedServices() {
+        return domainDetectedServices;
+    }
+
+    public void setDomainDetectedServices(@Nullable DomainDetectedServices domainDetectedServices) {
+        this.domainDetectedServices = domainDetectedServices;
     }
 
     public @Nullable String getMessage() {
@@ -371,6 +384,7 @@ public class ZBValidateResponse {
                 && Objects.equals(activeFirstSeen, that.activeFirstSeen)
                 && Objects.equals(domainWebsiteExists, that.domainWebsiteExists)
                 && Objects.equals(domainRegistrantCompanyName, that.domainRegistrantCompanyName)
+                && Objects.equals(domainDetectedServices, that.domainDetectedServices)
                 && Objects.equals(message, that.message)
                 && Objects.equals(error, that.error);
     }
@@ -381,7 +395,7 @@ public class ZBValidateResponse {
                 freeEmail,
                 mxFound, mxRecord, smtpProvider, catchallDomain, firstName, lastName, gender, city, region, zipCode,
                 country, processedAt, activeInDays, activeFirstSeen, domainWebsiteExists,
-                domainRegistrantCompanyName, message, error
+                domainRegistrantCompanyName, domainDetectedServices, message, error
         );
     }
 
@@ -412,6 +426,7 @@ public class ZBValidateResponse {
                 ", activeFirstSeen='" + activeFirstSeen + '\'' +
                 ", domainWebsiteExists='" + domainWebsiteExists + '\'' +
                 ", domainRegistrantCompanyName='" + domainRegistrantCompanyName + '\'' +
+                ", domainDetectedServices=" + domainDetectedServices +
                 ", message='" + message + '\'' +
                 ", error='" + error + '\'' +
                 '}';

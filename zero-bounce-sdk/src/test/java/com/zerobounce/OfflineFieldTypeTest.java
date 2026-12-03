@@ -732,6 +732,64 @@ class OfflineFieldTypeTest {
                 checks++;
             }
         }
+        // The nested domain_detected_services block of the validate answer: every @NotNull field of
+        // DomainDetectedServices and of its DetectedService entries, null and absent.
+        List<Method> validators = new ArrayList<>();
+        for (Method method : typedMethods()) {
+            if (successType(method) == ZBValidateResponse.class) {
+                validators.add(method);
+            }
+        }
+        assertTrue(!validators.isEmpty());
+        Field detected = ZBValidateResponse.class.getDeclaredField("domainDetectedServices");
+        for (Class<?> nested : new Class<?>[]{DomainDetectedServices.class, DetectedService.class}) {
+            for (Field field : modelFields(nested)) {
+                if (!notNullFields(nested).contains(field.getName())) {
+                    continue;
+                }
+                JsonObject entry = new JsonObject();
+                for (String name : new String[]{"name", "key", "category"}) {
+                    entry.addProperty(name, "x");
+                }
+                JsonObject block = new JsonObject();
+                block.add("integrations", new com.google.gson.JsonArray());
+                com.google.gson.JsonArray services = new com.google.gson.JsonArray();
+                services.add(entry);
+                block.add("services", services);
+                JsonObject target = nested == DetectedService.class ? entry : block;
+                if (absent) {
+                    target.remove(jsonName(field));
+                } else {
+                    target.add(jsonName(field), JsonNull.INSTANCE);
+                }
+                JsonObject body = new JsonObject();
+                body.addProperty("address", "a@example.com");
+                body.addProperty("status", "valid");
+                body.add(jsonName(detected), block);
+                final boolean inEntry = nested == DetectedService.class;
+                run(validators, body.toString(), (method, sent, outcome) -> {
+                    Object decoded = outcome.successes.size() == 1 ? outcome.successes.get(0) : null;
+                    Object actual = null;
+                    try {
+                        Object block0 = decoded == null ? null : readField(decoded, detected);
+                        if (block0 != null && inEntry) {
+                            List<?> rows = (List<?>) readField(block0, DomainDetectedServices.class.getDeclaredField("services"));
+                            block0 = rows.isEmpty() ? null : rows.get(0);
+                        }
+                        actual = block0 == null ? null : readField(block0, field);
+                    } catch (Exception e) {
+                        failures.add(sent + " " + outcome + " " + e);
+                        return;
+                    }
+                    Object expected = List.class.isAssignableFrom(field.getType()) ? List.of() : "";
+                    if (outcome.thrown != null || !outcome.errors.isEmpty() || !expected.equals(actual)) {
+                        failures.add(sent + " " + nested.getSimpleName() + "." + field.getName() + " expected "
+                                + expected + " got " + actual + " " + outcome);
+                    }
+                });
+                checks++;
+            }
+        }
         assertTrue(checks > 25, "null checks: " + checks);
         assertTrue(failures.isEmpty(), failures.size() + " failures:\n" + String.join("\n", failures));
     }

@@ -582,7 +582,8 @@ ZBValidateOptions options = new ZBValidateOptions()
         .setTimeout(30)                 // 3-60 seconds
         .setActivityData(true)          // fills getActiveInDays() / getActiveFirstSeen()
         .setVerifyPlus(true)
-        .setDomainInfo(true)            // fills getDomainWebsiteExists() / getDomainRegistrantCompanyName()
+        .setDomainInfo(true)            // fills getDomainWebsiteExists() / getDomainRegistrantCompanyName() / getDomainDetectedServices()
+        .setAwaitDomainInfo(true)       // wait for the domain lookup; needs setDomainInfo(true), adds up to ~30 s
         .setGreylistProcessing(true)
         .setCallbackUrl("https://example.com/greylist")
         .setUsePost(true);              // form-encoded POST /v2/validate instead of GET
@@ -596,6 +597,24 @@ ZeroBounceSDK.getInstance().validate("<EMAIL>", null, options,
 without `setGreylistProcessing(true)` — before any request is sent. While that
 retry is still running the API answers with a `Message` instead of a result,
 which lands on `response.getMessage()`.
+
+`setAwaitDomainInfo(true)` sends `await=true` and only takes effect together with
+`setDomainInfo(true)`; it can add up to about 30 seconds, so keep the HTTP timeout
+at 60 seconds or more (the SDK default is 120). It is a single-validate option and is
+never sent by `validateBatch`.
+
+With `domain_info`, `getDomainWebsiteExists()` is `"true"`, `"false"` or `"unchecked"`,
+and `getDomainRegistrantCompanyName()` is the company name, `"unchecked"` or `"not_found"`.
+`getDomainDetectedServices()` is null when the API leaves the block out, otherwise a
+`DomainDetectedServices` with `getIntegrations()` and `getServices()`, each a list of
+`DetectedService` (`getName()`, `getKey()`, `getCategory()`).
+
+```java
+if (response.getDomainDetectedServices() != null) {
+    response.getDomainDetectedServices().getServices()
+            .forEach(s -> System.out.println(s.getName() + " (" + s.getCategory() + ")"));
+}
+```
 
 ## Real-time AI scoring
 

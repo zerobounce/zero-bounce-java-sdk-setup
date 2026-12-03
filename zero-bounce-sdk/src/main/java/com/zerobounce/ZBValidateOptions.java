@@ -30,6 +30,15 @@ public class ZBValidateOptions {
     @Nullable
     private Boolean domainInfo = null;
 
+    /**
+     * Makes the answer wait for the domain_info lookup to finish. It only takes
+     * effect together with {@link #domainInfo} set to true and can add up to
+     * about 30 seconds, so keep the HTTP timeout at 60 seconds or more (the SDK
+     * default is 120).
+     */
+    @Nullable
+    private Boolean awaitDomainInfo = null;
+
     /** Retries a greylisted address in the background. */
     @Nullable
     private Boolean greylistProcessing = null;
@@ -64,6 +73,12 @@ public class ZBValidateOptions {
         return this;
     }
 
+    /** Sends {@code await}; only takes effect with {@link #setDomainInfo(Boolean) domainInfo(true)}. */
+    public ZBValidateOptions setAwaitDomainInfo(@Nullable Boolean awaitDomainInfo) {
+        this.awaitDomainInfo = awaitDomainInfo;
+        return this;
+    }
+
     public ZBValidateOptions setGreylistProcessing(@Nullable Boolean greylistProcessing) {
         this.greylistProcessing = greylistProcessing;
         return this;
@@ -93,6 +108,10 @@ public class ZBValidateOptions {
 
     public @Nullable Boolean getDomainInfo() {
         return domainInfo;
+    }
+
+    public @Nullable Boolean getAwaitDomainInfo() {
+        return awaitDomainInfo;
     }
 
     public @Nullable Boolean getGreylistProcessing() {
@@ -151,6 +170,9 @@ public class ZBValidateOptions {
         }
         if (domainInfo != null) {
             parameters.put("domain_info", String.valueOf(domainInfo));
+        }
+        if (awaitDomainInfo != null) {
+            parameters.put("await", String.valueOf(awaitDomainInfo));
         }
         if (greylistProcessing != null) {
             parameters.put("greylist_processing", String.valueOf(greylistProcessing));

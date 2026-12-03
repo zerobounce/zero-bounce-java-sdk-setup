@@ -29,6 +29,7 @@ class OfflineToStringTest {
         return Modifier.isPublic(type.getModifiers())
                 && !type.isInterface() && !type.isEnum() && type.getEnclosingClass() == null
                 && (name.endsWith("Response") || name.equals("ZBS3ListFileEntry") || name.equals("DomainFormat")
+                        || name.equals("DetectedService") || name.equals("DomainDetectedServices")
                         || name.equals("ZBValidateBatchData"));
     }
 

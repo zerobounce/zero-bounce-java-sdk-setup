@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `ZBValidateOptions.setAwaitDomainInfo(Boolean)` sends `await=true|false` on a single `validate` (GET and the form POST) when set, never on `validateBatch`. It only takes effect with `setDomainInfo(true)` and can add up to about 30 seconds, so keep the HTTP timeout at 60 seconds or more (the default is 120).
+- `ZBValidateResponse.getDomainDetectedServices()` reads `domain_detected_services`: a `DomainDetectedServices` with `getIntegrations()` and `getServices()`, lists of `DetectedService` (`getName()`, `getKey()`, `getCategory()`). It is null when the API leaves the block out or sends `null`; a `null` list inside it, or a `null` entry field, reads as empty. A wrong JSON type anywhere in it is an error, as for every other field.
+
+### Fixed
+
+- The `domain_info` values are now documented (the earlier docs did not list them): `domain_website_exists` is `"true"`, `"false"` or `"unchecked"`, and `domain_registrant_company_name` is a name, `"unchecked"` or `"not_found"`.
+
 ## [3.1.1] - 2026-11-18
 
 ### Fixed

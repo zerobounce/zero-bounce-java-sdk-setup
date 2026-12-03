@@ -148,7 +148,7 @@ public class OfflineParityTest {
         Recorded record = only();
         assertEquals("GET", record.method);
         for (String absent : new String[]{"timeout", "activity_data", "verify_plus", "domain_info",
-                "greylist_processing", "callback_url"}) {
+                "await", "greylist_processing", "callback_url"}) {
             assertFalse(record.query().containsKey(absent), absent + " should not be sent");
         }
 
@@ -157,6 +157,7 @@ public class OfflineParityTest {
                 .setActivityData(true)
                 .setVerifyPlus(false)
                 .setDomainInfo(true)
+                .setAwaitDomainInfo(true)
                 .setGreylistProcessing(true)
                 .setCallbackUrl("https://example.com/greylist");
         zeroBounceSDK.validate("a@example.com", null, options, response -> {
@@ -172,17 +173,74 @@ public class OfflineParityTest {
         assertEquals("true", query.get("activity_data"));
         assertEquals("false", query.get("verify_plus"));
         assertEquals("true", query.get("domain_info"));
+        assertEquals("true", query.get("await"));
         assertEquals("true", query.get("greylist_processing"));
         assertEquals("https://example.com/greylist", query.get("callback_url"));
 
         // usePost sends the same fields as a form body instead of a query string.
         zeroBounceSDK.validate("a@example.com", null,
-                new ZBValidateOptions().setUsePost(true).setDomainInfo(true), r -> {
+                new ZBValidateOptions().setUsePost(true).setDomainInfo(true).setAwaitDomainInfo(false), r -> {
                 }, this::failOnError);
         record = only();
         assertEquals("POST", record.method);
         assertEquals("a@example.com", record.form().get("email"));
         assertEquals("true", record.form().get("domain_info"));
+        assertEquals("false", record.form().get("await"));
+
+        // await alone is sent on its own, true or false, on GET; unset stays off POST.
+        for (boolean value : new boolean[]{true, false}) {
+            zeroBounceSDK.validate("a@example.com", null, new ZBValidateOptions().setAwaitDomainInfo(value), r -> {
+            }, this::failOnError);
+            assertEquals(String.valueOf(value), only().query().get("await"));
+        }
+        zeroBounceSDK.validate("a@example.com", null, new ZBValidateOptions().setUsePost(true).setDomainInfo(true),
+                r -> {
+                }, this::failOnError);
+        assertFalse(only().form().containsKey("await"));
+        zeroBounceSDK.validate("a@example.com", null,
+                new ZBValidateOptions().setUsePost(true).setDomainInfo(true).setAwaitDomainInfo(true), r -> {
+                }, this::failOnError);
+        record = only();
+        assertEquals("POST", record.method);
+        assertEquals("true", record.form().get("await"));
+    }
+
+    @Test
+    public void validateParsesDomainDetectedServices() throws IOException {
+        String full = """
+                {"address":"a@example.com","status":"valid","domain_website_exists":"true",
+                 "domain_registrant_company_name":"not_found",
+                 "domain_detected_services":{"integrations":[{"name":"Stripe","key":"stripe","category":"Developer & Cloud"}],
+                  "services":[{"name":"Zendesk","key":"zendesk","category":"Email & Messaging"},
+                              {"name":"Miro","key":"miro","category":"Productivity & Collaboration"}]}}""";
+        mockAll(200, full);
+        List<ZBValidateResponse> got = new ArrayList<>();
+        zeroBounceSDK.validate("a@example.com", null, null, got::add, this::failOnError);
+        DomainDetectedServices services = got.get(0).getDomainDetectedServices();
+        assertEquals(1, services.getIntegrations().size());
+        assertEquals("stripe", services.getIntegrations().get(0).getKey());
+        assertEquals("Developer & Cloud", services.getIntegrations().get(0).getCategory());
+        assertEquals(2, services.getServices().size());
+        assertEquals("Zendesk", services.getServices().get(0).getName());
+        assertTrue(got.get(0).toString().contains("Zendesk"), got.get(0).toString());
+
+        for (String[] c : new String[][]{
+                {"{\"integrations\":[],\"services\":[]}", "empty"},
+                {"null", "null"},
+                {null, "absent"}}) {
+            String body = c[0] == null
+                    ? "{\"address\":\"a@example.com\",\"status\":\"valid\"}"
+                    : "{\"address\":\"a@example.com\",\"status\":\"valid\",\"domain_detected_services\":" + c[0] + "}";
+            mockAll(200, body);
+            got.clear();
+            zeroBounceSDK.validate("a@example.com", null, null, got::add, this::failOnError);
+            DomainDetectedServices parsed = got.get(0).getDomainDetectedServices();
+            if (c[1].equals("empty")) {
+                assertTrue(parsed.getIntegrations().isEmpty() && parsed.getServices().isEmpty());
+            } else {
+                assertEquals(null, parsed, c[1]);
+            }
+        }
     }
 
     @Test
@@ -529,6 +587,14 @@ public class OfflineParityTest {
         Recorded record = only();
         assertTrue(record.body.contains("\"timeout\":\"30\""), record.body);
         assertTrue(record.body.contains("\"verify_plus\":true"), record.body);
+
+        // await is a single-validate option: never in the validatebatch body.
+        zeroBounceSDK.validateBatch(
+                List.of(new ZBValidateBatchData("a@example.com", null)),
+                new ZBValidateOptions().setDomainInfo(true).setAwaitDomainInfo(true),
+                r -> {
+                }, this::failOnError);
+        assertFalse(only().body.contains("await"));
 
         List<String> errors = new ArrayList<>();
         zeroBounceSDK.validateBatch(
