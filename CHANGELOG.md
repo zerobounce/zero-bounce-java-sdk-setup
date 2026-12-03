@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-03
+
 ### Added
 
 - `ZBValidateOptions.setAwaitDomainInfo(Boolean)` sends `await=true|false` on a single `validate` (GET and the form POST) when set, never on `validateBatch`. It only takes effect with `setDomainInfo(true)` and can add up to about 30 seconds, so keep the HTTP timeout at 60 seconds or more (the default is 120).
@@ -338,6 +340,7 @@ Several 1.1.x versions other than 1.1.9 and 1.1.7 are on Maven Central with no c
 
 - Initial release, including validation, bulk file, credits, activity, and AI scoring file methods.
 
+[3.2.0]: https://github.com/zerobounce/zero-bounce-java-sdk-setup/compare/v3.1.1...v3.2.0
 [3.1.1]: https://github.com/zerobounce/zero-bounce-java-sdk-setup/compare/v3.1.0...v3.1.1
 [3.1.0]: https://github.com/zerobounce/zero-bounce-java-sdk-setup/compare/v3.0.1...v3.1.0
 [3.0.1]: https://github.com/zerobounce/zero-bounce-java-sdk-setup/compare/v3.0.0...v3.0.1
