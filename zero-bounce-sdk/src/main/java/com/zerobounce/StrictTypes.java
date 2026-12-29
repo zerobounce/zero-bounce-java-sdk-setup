@@ -126,6 +126,56 @@ final class StrictTypes {
     }
 
     /**
+     * The activity day count, kept as text: a JSON integer or a string holding one, with an
+     * optional "+" after it (LIVE: the API caps the count and answers "365+"); null is
+     * accepted. Anything else is an error (E7).
+     */
+    static final class DayCount extends TypeAdapter<String> {
+        private static final Pattern DAYS = Pattern.compile("-?[0-9]+\\+?");
+
+        static int days(String text) {
+            return Integer.parseInt(text.endsWith("+") ? text.substring(0, text.length() - 1) : text);
+        }
+
+        @Override
+        public void write(JsonWriter out, String value) throws IOException {
+            // A plain count is written as a number, as it was when the field was one.
+            if (value == null || value.endsWith("+")) {
+                out.value(value);
+            } else {
+                out.value(days(value));
+            }
+        }
+
+        @Override
+        public String read(JsonReader in) throws IOException {
+            JsonToken token = in.peek();
+            if (token == JsonToken.NULL) {
+                in.nextNull();
+                return null;
+            }
+            String path = in.getPath();
+            if (token == JsonToken.STRING || token == JsonToken.NUMBER) {
+                String text = in.nextString();
+                try {
+                    if (DAYS.matcher(text).matches()) {
+                        days(text);
+                        return text;
+                    }
+                } catch (NumberFormatException tooLarge) {
+                    // Reported below, as any other text that is not a day count.
+                }
+                String field = path.startsWith("$.") ? path.substring(2) : path;
+                throw new JsonParseException("ZeroBounce returned "
+                        + (token == JsonToken.NUMBER ? "a number" : "a string") + " for " + field
+                        + ", which is not a day count.");
+            }
+            in.skipValue();
+            throw wrongType(path, token, "a day count");
+        }
+    }
+
+    /**
      * The message of a file job (upload, scoring upload, delete, file status): a JSON
      * string or null, or a list of strings that is joined with newlines into the one
      * string the model holds (standard.md section 3). One reader for every file-job answer.

@@ -384,6 +384,7 @@ class OfflineCallbackTest {
         client(200, "application/json", "{\"found\":1,\"active_in_days\":\"3\"}")
                 .getActivityData("person@example.com", activity::set, e -> fail(e.getErrors().toString()));
         assertTrue(activity.get().getFound());
+        assertEquals(3, activity.get().getActiveInDays());
 
         AtomicReference<ErrorResponse> batchError = new AtomicReference<>();
         client(200, "application/json",
@@ -393,6 +394,31 @@ class OfflineCallbackTest {
         assertNotNull(batchError.get());
         assertTrue(String.join(" ", batchError.get().getErrors()).contains("free_email"),
                 batchError.get().getErrors().toString());
+    }
+
+    // -- activity day count ----------------------------------------------------------
+
+    /** LIVE: /activity caps the count and answers "365+"; 3.2.0 failed the whole call on it. */
+    @Test
+    public void activityDayCountMayBeCapped() {
+        String[][] days = {{"\"365+\"", "365", "365+"}, {"\"180\"", "180", "180"}, {"60", "60", "60"}, {"null", null, null}};
+        for (String[] row : days) {
+            AtomicReference<ZBActivityDataResponse> activity = new AtomicReference<>();
+            client(200, "application/json", "{\"found\":true,\"active_first_seen\":\"2022-12-05\",\"active_in_days\":" + row[0] + "}")
+                    .getActivityData("person@example.com", activity::set, e -> fail(e.getErrors().toString()));
+            assertEquals(row[1] == null ? null : Integer.valueOf(row[1]), activity.get().getActiveInDays(), row[0]);
+            assertEquals(row[2], activity.get().getActiveInDaysText(), row[0]);
+            String saved = new com.google.gson.Gson().toJson(activity.get());
+            assertEquals(row[1] == null ? "{\"found\":true}"
+                    : "{\"found\":true,\"active_in_days\":" + (row[2].endsWith("+") ? "\"365+\"" : row[1]) + "}",
+                    saved.replace("\\u002b", "+"));
+        }
+        for (String bad : new String[]{"\"+365\"", "\"365++\"", "\"many\"", "\"\"", "\"1.5\"", "1.5", "true", "[]", "\"99999999999+\""}) {
+            AtomicReference<ErrorResponse> error = new AtomicReference<>();
+            client(200, "application/json", "{\"found\":true,\"active_in_days\":" + bad + "}")
+                    .getActivityData("person@example.com", value -> fail("parsed " + bad), error::set);
+            assertTrue(String.join(" ", error.get().getErrors()).contains("active_in_days"), bad);
+        }
     }
 
     // -- toString ------------------------------------------------------------------

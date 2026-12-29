@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Behaviour change:** behind an HTTP proxy, the `CONNECT` request carries an `ALPN` header. A proxy that answers it with a redirect, or with a 2xx other than 200, is reported as an error with status 0 ("Unexpected response to CONNECT request") instead of that answer being taken for the API's.
 - **Behaviour change:** a `java.net.Authenticator` is asked for `PROXY` credentials only when a proxy asks for them, and for `SERVER` credentials only when the server does. Before, either kind could be sent to either. An `Authenticator` that answers without checking `getRequestorType()` is not affected.
 
+### Added
+
+- `ZBActivityDataResponse.getActiveInDaysText()`: the activity day count as the API sent it, such as `"180"` or `"365+"`.
+
+### Fixed
+
+- `getActivityData` failed with a `NumberFormatException` in the error callback when the API answered `"active_in_days": "365+"`, which it does when it caps the count. `getActiveInDays()` is 365 for it.
+
 ## [3.2.0] - 2026-12-03
 
 ### Added
