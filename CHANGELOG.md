@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-29
+
 ### Changed
 
 - Requests use Apache HttpClient 5.7 and HttpCore 5.5.1 (5.6.5 and 5.4.4 before), and JSON is read with Gson 2.15.0 (2.14.0 before). The default `User-Agent` is now `Apache-HttpClient/5.7 (Java/…)`. HttpClient 5.7 stopped reading `https.protocols`, `https.cipherSuites`, `http.keepAlive`, `http.agent` and the proxy user and password (`https.proxyUser`, `https.proxyPassword` and their `http.` forms). The SDK now reads them itself, so all of them work as before, as do `https.proxyHost`, the default `ProxySelector` and `javax.net.ssl.*`.
@@ -355,6 +357,7 @@ Several 1.1.x versions other than 1.1.9 and 1.1.7 are on Maven Central with no c
 
 - Initial release, including validation, bulk file, credits, activity, and AI scoring file methods.
 
+[3.3.0]: https://github.com/zerobounce/zero-bounce-java-sdk-setup/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/zerobounce/zero-bounce-java-sdk-setup/compare/v3.1.1...v3.2.0
 [3.1.1]: https://github.com/zerobounce/zero-bounce-java-sdk-setup/compare/v3.1.0...v3.1.1
 [3.1.0]: https://github.com/zerobounce/zero-bounce-java-sdk-setup/compare/v3.0.1...v3.1.0
