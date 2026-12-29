@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Requests use Apache HttpClient 5.7 and HttpCore 5.5.1 (5.6.5 and 5.4.4 before), and JSON is read with Gson 2.15.0 (2.14.0 before). The default `User-Agent` is now `Apache-HttpClient/5.7 (Java/…)`. HttpClient 5.7 stopped reading `https.protocols`, `https.cipherSuites`, `http.keepAlive`, `http.agent` and the proxy user and password (`https.proxyUser`, `https.proxyPassword` and their `http.` forms). The SDK now reads them itself, so all of them work as before, as do `https.proxyHost`, the default `ProxySelector` and `javax.net.ssl.*`.
+- **Behaviour change:** over TLS 1.2 the SDK no longer offers the CBC and DHE cipher suites, which HttpCore now counts as weak. It offers the ECDHE suites with AES-GCM or ChaCha20-Poly1305; TLS 1.3 is unchanged. If a TLS-inspecting proxy on your network supports only the older suites, name them in the `https.cipherSuites` system property, which is used as given.
+- **Behaviour change:** behind an HTTP proxy, the `CONNECT` request carries an `ALPN` header. A proxy that answers it with a redirect, or with a 2xx other than 200, is reported as an error with status 0 ("Unexpected response to CONNECT request") instead of that answer being taken for the API's.
+- **Behaviour change:** a `java.net.Authenticator` is asked for `PROXY` credentials only when a proxy asks for them, and for `SERVER` credentials only when the server does. Before, either kind could be sent to either. An `Authenticator` that answers without checking `getRequestorType()` is not affected.
+
 ## [3.2.0] - 2026-12-03
 
 ### Added

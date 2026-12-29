@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManagerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
@@ -102,6 +103,53 @@ class J1TransportTlsTest {
             String withProperty = failure(uri);
             assertTrue(withProperty.toLowerCase(Locale.ROOT).contains("protocol"),
                     "https.protocols=TLSv1.3 was not honoured: " + withProperty);
+        }
+    }
+
+    /**
+     * https.cipherSuites, the same way: the server's certificate is RSA, and the client is told to
+     * offer only an ECDSA suite, so the handshake must fail before the certificate check.
+     */
+    @Test
+    void poolHonoursTheHttpsCipherSuitesSystemProperty() throws Exception {
+        SSLContext context = selfSignedContext();
+        try (J1TransportServer server = J1TransportServer.tls(context, "TLSv1.2",
+                (request, out) -> false, 60_000)) {
+            URI uri = URI.create("https://127.0.0.1:" + server.port() + "/v2/getcredits?api_key=tls-key");
+            properties.add("https.cipherSuites");
+            System.setProperty("https.cipherSuites", "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256");
+            SdkHttp.closeSharedClients();
+            String withProperty = failure(uri);
+            assertTrue(withProperty.contains("handshake_failure"),
+                    "https.cipherSuites was not honoured: " + withProperty);
+        }
+    }
+
+    /**
+     * The JVM's default SSLContext is the one used. The JDK builds it from javax.net.ssl.trustStore
+     * and javax.net.ssl.keyStore, and an application can replace it.
+     */
+    @Test
+    void poolUsesTheJvmsDefaultSslContext() throws Exception {
+        SSLContext context = selfSignedContext();
+        SSLContext original = SSLContext.getDefault();
+        try (J1TransportServer server = J1TransportServer.tls(context, "TLSv1.3",
+                (request, out) -> J1TransportServer.keepAlive(out, 200, "OK", "application/json",
+                        J1TransportServer.CREDITS), 60_000)) {
+            KeyStore trusted = KeyStore.getInstance("PKCS12");
+            try (InputStream in = Files.newInputStream(tmp.resolve("server.p12"))) {
+                trusted.load(in, STORE_PASSWORD.toCharArray());
+            }
+            TrustManagerFactory trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+            trust.init(trusted);
+            SSLContext trusting = SSLContext.getInstance("TLS");
+            trusting.init(null, trust.getTrustManagers(), null);
+            SSLContext.setDefault(trusting);
+            SdkHttp.closeSharedClients();
+            URI uri = URI.create("https://localhost:" + server.port() + "/v2/getcredits?api_key=tls-key");
+            assertEquals(200, SdkHttp.exchange("GET", uri, null, null, null, 5_000).status);
+        } finally {
+            SSLContext.setDefault(original);
         }
     }
 

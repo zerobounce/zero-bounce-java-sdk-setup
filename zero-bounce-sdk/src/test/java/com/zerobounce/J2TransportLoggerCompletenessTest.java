@@ -33,9 +33,11 @@ class J2TransportLoggerCompletenessTest {
 
     /**
      * Loggers that write no request or server text at DEBUG or TRACE, with the reason. The
-     * reasons were read from each class's log calls and string constants in httpclient5 5.6.5.
+     * reasons were read from each class's log calls and string constants in httpclient5 5.7.
      */
     static final Map<String, String> CLEARED = Map.ofEntries(
+            entry("org.apache.hc.client5.http.AddressSelectingDnsResolver",
+                    "host names and IP addresses only, never a URI; opt-in, and the SDK uses the system resolver"),
             entry("org.apache.hc.client5.http.async.methods.IgnoreCompleteExceptionFutureCallback",
                     "async client only; the SDK builds classic clients, so this never runs"),
             entry("org.apache.hc.client5.http.entity.mime.MultipartEntityBuilder",
@@ -219,7 +221,7 @@ class J2TransportLoggerCompletenessTest {
         }
         for (String name : guarded) {
             if (!found.containsKey(name)) {
-                failures.add("guarded name is not a logger in httpclient5 5.6.5: " + name);
+                failures.add("guarded name is not a logger in httpclient5 5.7: " + name);
             }
         }
         for (String className : unreadable) {
@@ -236,7 +238,7 @@ class J2TransportLoggerCompletenessTest {
         }
         for (Map.Entry<String, String> entry : CLEARED.entrySet()) {
             if (!found.containsKey(entry.getKey())) {
-                failures.add("cleared name is not a logger in httpclient5 5.6.5: " + entry.getKey());
+                failures.add("cleared name is not a logger in httpclient5 5.7: " + entry.getKey());
             }
             assertFalse(entry.getValue().isBlank(), "no reason for " + entry.getKey());
             assertFalse(entry.getValue().contains("\n"), "reason is not one line for " + entry.getKey());

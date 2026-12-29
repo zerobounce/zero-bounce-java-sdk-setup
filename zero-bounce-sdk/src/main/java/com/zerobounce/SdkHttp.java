@@ -1,26 +1,39 @@
 package com.zerobounce;
 
+import org.apache.hc.client5.http.auth.AuthScope;
+import org.apache.hc.client5.http.auth.Credentials;
+import org.apache.hc.client5.http.auth.CredentialsProvider;
+import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
 import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
 import org.apache.hc.client5.http.config.ConnectionConfig;
 import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.auth.SystemDefaultCredentialsProvider;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.client5.http.ssl.DefaultClientTlsStrategy;
+import org.apache.hc.client5.http.ssl.HostnameVerificationPolicy;
+import org.apache.hc.client5.http.ssl.TlsSocketStrategy;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.io.HttpClientResponseHandler;
 import org.apache.hc.core5.http.io.entity.ByteArrayEntity;
 import org.apache.hc.core5.http.io.entity.EntityUtils;
+import org.apache.hc.core5.http.protocol.HttpContext;
+import org.apache.hc.core5.reactor.ssl.SSLBufferMode;
 import org.apache.hc.core5.util.TimeValue;
 import org.apache.hc.core5.util.Timeout;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.helpers.SubstituteLoggerFactory;
 
+import javax.net.ssl.SSLContext;
 import java.io.IOException;
+import java.net.ProxySelector;
 import java.net.URI;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -35,8 +48,8 @@ final class SdkHttp {
 
     /**
      * The HttpClient 5 loggers whose output at DEBUG or TRACE carries a request's URI,
-     * headers or body, and so the API key (httpclient5 5.6.5, classic exchanges; httpcore5
-     * 5.4.4 writes no logs). {@code MainClientExec} writes "executing GET &lt;uri&gt;", with
+     * headers or body, and so the API key (httpclient5 5.7, classic exchanges; httpcore5
+     * 5.5.1 writes no logs). {@code MainClientExec} writes "executing GET &lt;uri&gt;", with
      * {@code api_key} in the query; {@code headers} writes the request line and every
      * request header, {@code API-Key} and {@code Authorization} among them; {@code wire}
      * writes every byte sent, bodies included; {@code DistributedProxySelector} writes the
@@ -159,24 +172,93 @@ final class SdkHttp {
                         // call wait.
                         .setMaxConnPerRoute(Integer.MAX_VALUE)
                         .setMaxConnTotal(Integer.MAX_VALUE)
-                        .useSystemProperties()
+                        .setTlsSocketStrategy(jvmTlsStrategy())
                         .build())
-                // The JVM's proxy and TLS settings (https.proxyHost, ProxySelector,
-                // javax.net.ssl.*), which HttpURLConnection honoured. A shared client
-                // reads the default ProxySelector once, when it is built. The default
-                // User-Agent is kept: HttpURLConnection sent one too, and some
-                // Cloudflare rules block a request without one.
-                .useSystemProperties()
+                // The JVM's proxy and connection settings, set one by one: since httpclient5
+                // 5.7, useSystemProperties() does nothing, and http.keepAlive, http.agent and
+                // the proxy user and password are no longer read. A shared client reads
+                // the default ProxySelector, http.agent and http.keepAlive once, when it is built.
+                .setProxySelector(ProxySelector.getDefault())
+                .setDefaultCredentialsProvider(new JvmCredentials())
+                // Null keeps HttpClient's default User-Agent: HttpURLConnection sent one too,
+                // and some Cloudflare rules block a request without one.
+                .setUserAgent(System.getProperty("http.agent"))
                 // No Accept-Encoding and no decoding: the API does not compress, and
                 // HttpClient's decoder would inflate a gzip body with no size cap.
                 .disableContentCompression()
                 .disableRedirectHandling()
                 .disableAutomaticRetries()
                 .disableCookieManagement();
+        if (!"true".equalsIgnoreCase(System.getProperty("http.keepAlive", "true"))) {
+            builder.setConnectionReuseStrategy((request, response, context) -> false);
+        }
         if (shared) {
             builder.evictExpiredConnections().evictIdleConnections(MAX_IDLE);
         }
         return builder.build();
+    }
+
+    /**
+     * TLS as the JVM is configured: its default SSLContext (javax.net.ssl.*, or the one an
+     * application set), and the protocols and cipher suites in https.protocols and
+     * https.cipherSuites. HttpClient stopped reading the last two in 5.7. Without them it
+     * offers the JVM's enabled protocols and suites, less the ones it considers weak.
+     */
+    private static TlsSocketStrategy jvmTlsStrategy() {
+        SSLContext context;
+        try {
+            // Not HttpCore's SSLContexts: before 5.5 its default ignores javax.net.ssl.keyStore, and
+            // an application's dependency management can resolve an older HttpCore.
+            context = SSLContext.getDefault();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("The JVM has no default SSLContext", e);
+        }
+        return new DefaultClientTlsStrategy(
+                context,
+                listProperty("https.protocols"),
+                listProperty("https.cipherSuites"),
+                SSLBufferMode.STATIC,
+                HostnameVerificationPolicy.BUILTIN,
+                null);
+    }
+
+    /** A comma-separated system property, or null when it is unset or blank. */
+    private static String[] listProperty(String name) {
+        String value = System.getProperty(name);
+        return value == null || value.isBlank() ? null : value.trim().split("\\s*,\\s*");
+    }
+
+    /**
+     * The JVM's {@link java.net.Authenticator}, then the user and password in
+     * {@code http.proxyUser}/{@code http.proxyPassword} or their {@code https.} forms, which
+     * HttpClient read until 5.7. The properties answer only for the proxy they are set with.
+     */
+    private static final class JvmCredentials implements CredentialsProvider {
+
+        private final CredentialsProvider authenticator = new SystemDefaultCredentialsProvider();
+
+        @Override
+        public Credentials getCredentials(AuthScope scope, HttpContext context) {
+            Credentials credentials = authenticator.getCredentials(scope, context);
+            // Both are tried whatever the scope's protocol: a proxy named by https.proxyHost is
+            // itself spoken to over http.
+            if (credentials == null) {
+                credentials = proxyCredentials("http", scope);
+            }
+            return credentials == null ? proxyCredentials("https", scope) : credentials;
+        }
+
+        private static Credentials proxyCredentials(String protocol, AuthScope scope) {
+            String host = System.getProperty(protocol + ".proxyHost");
+            Integer port = Integer.getInteger(protocol + ".proxyPort");
+            String user = System.getProperty(protocol + ".proxyUser");
+            if (host == null || port == null || user == null
+                    || scope.match(new AuthScope(host, port)) < 0) {
+                return null;
+            }
+            String password = System.getProperty(protocol + ".proxyPassword", "");
+            return new UsernamePasswordCredentials(user, password.toCharArray());
+        }
     }
 
     /**

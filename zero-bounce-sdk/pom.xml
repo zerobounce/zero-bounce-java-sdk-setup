@@ -43,9 +43,9 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <mockito.version>5.25.0</mockito.version>
         <!-- One version for the SDK and for the publishing plugin's override below, so an advisory fix reaches both. -->
-        <httpclient5.version>5.6.5</httpclient5.version>
+        <httpclient5.version>5.7</httpclient5.version>
         <!-- The HttpCore that httpclient5 itself depends on; httpcore5 and httpcore5-h2 move together. -->
-        <httpcore5.version>5.4.4</httpcore5.version>
+        <httpcore5.version>5.5.1</httpcore5.version>
         <!-- SLF4J 1.7 line: slf4j-api (optional, see the dependencies) and, in test scope only, the java.util.logging binding whose logger levels the tests set at run time. -->
         <slf4j.version>1.7.36</slf4j.version>
     </properties>
@@ -62,7 +62,7 @@
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
-            <version>2.14.0</version>
+            <version>2.15.0</version>
         </dependency>
 
         <!-- SdkHttp logs through slf4j-api directly, so it is declared here for dependency scanners and
